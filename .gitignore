@@ -1,0 +1,10 @@
+# Mengabaikan database SQLite lokal
+*.db
+*.db-journal
+
+# Mengabaikan folder foto unggahan agar tidak memperberat ukuran repository
+uploads/
+
+# Mengabaikan cache python
+__pycache__/
+*.pyc
