@@ -20,11 +20,23 @@
         }
         .custom-marker span { transform: rotate(45deg); }
         
+        /* ATURAN BAKU MEDIA CETAK (A4 PRINT LAWS) */
         @media print {
+            body { background-color: #ffffff; color: #000000; font-family: 'Arial', sans-serif; }
             .no-print { display: none !important; }
             .print-container { width: 100% !important; max-width: 100% !important; margin: 0 !important; padding: 0 !important; }
-            #map { height: 480px !important; page-break-after: always; }
-            .print-page-break { page-break-after: always; }
+            
+            /* Memaksa halaman pecah secara bersih */
+            .page-break { page-break-before: always; }
+            .avoid-break { page-break-inside: avoid; }
+            
+            /* Pengaturan tabel baku industri */
+            table { border-collapse: collapse; width: 100%; }
+            th, td { border: 1px solid #000000 !important; padding: 6px !important; text-align: left; vertical-align: top; }
+            th { background-color: #f1f5f9 !important; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+            
+            /* DIEDIT: Menyembunyikan tombol kontrol navigasi Zoom Leaflet saat cetak PDF */
+            .leaflet-control-container { display: none !important; }
         }
     </style>
 </head>
@@ -57,49 +69,104 @@
                 <h3 class="text-[11px] font-bold uppercase text-slate-400 mb-2">Drawing List</h3>
                 <div class="space-y-1">
                     {% for d in drawings %}
-                    <a href="?drawing_id={{ d.id }}" class="block p-2 text-xs rounded border {% if active_drawing and active_drawing.id == d.id %} bg-orange-50 border-orange-400 text-orange-900 font-semibold {% else %} bg-white border-slate-200 text-slate-600 hover:bg-slate-50 {% endif %}">
-                        <div class="truncate">{{ d.name }}</div>
-                    </a>
+                    <div class="flex items-center justify-between p-2 text-xs rounded border group transition {% if active_drawing and active_drawing.id == d.id %} bg-orange-50 border-orange-400 text-orange-900 font-semibold {% else %} bg-white border-slate-200 text-slate-600 hover:bg-slate-50 {% endif %}">
+                        <a href="?drawing_id={{ d.id }}" class="flex-1 min-w-0 truncate mr-1">
+                            {{ d.name }}
+                        </a>
+                        <button onclick="deleteDrawingPlan(event, {{ d.id }}, '{{ d.name }}')" class="text-slate-400 hover:text-red-600 hidden group-hover:block transition duration-150 text-[11px]" title="Hapus Denah Kerja">
+                            🗑️
+                        </button>
+                    </div>
                     {% endfor %}
                 </div>
             </div>
         </aside>
 
         <main class="flex-1 p-4 print-container relative">
-            <div id="printHeaderBlock" class="hidden print:block border-b pb-2 mb-4 text-center">
-                <h1 class="text-xl font-bold uppercase text-slate-900">Historical Field Inspection Logs</h1>
-                <p class="text-xs text-slate-500">Asset Target System: {{ active_drawing.name if active_drawing }}</p>
-            </div>
-
+            
             {% if active_drawing %}
-            <div class="bg-white rounded-xl border border-slate-200 p-3 shadow-sm print-container">
-                <div class="flex justify-between items-center mb-3 no-print">
-                    <button id="addTaskToggleBtn" onclick="toggleAddTaskMode()" class="bg-slate-800 text-white hover:bg-slate-700 px-3 py-1.5 rounded text-xs font-bold flex items-center space-x-1.5 transition">
-                        <span id="toggleIcon">📍</span> <span id="toggleText">Add Task (Click Image)</span>
-                    </button>
-                    <span id="modeBadge" class="hidden bg-red-100 text-red-800 font-bold px-2 py-0.5 text-[10px] rounded animate-pulse">Placement Mode Active</span>
-                    <span class="text-xs text-slate-400 font-medium">Schema: <strong class="text-slate-700">{{ active_drawing.name }}</strong></span>
+            <div class="print:block">
+                
+                <div class="hidden print:flex w-full border-2 border-black text-xs font-bold mb-4">
+                    <div class="w-1/3 p-3 border-r-2 border-black flex flex-col justify-center items-center text-center">
+                        <div class="text-[11px] tracking-wide font-extrabold">PT PLN NUSANTARA POWER</div>
+                        <div class="text-[9px] text-slate-500 font-medium">INTEGRATED MANAGEMENT SYSTEM</div>
+                    </div>
+                    <div class="w-1/3 p-3 border-r-2 border-black flex flex-col justify-center items-center text-center text-sm tracking-wider uppercase bg-slate-50">
+                        <div>FORM UJI</div>
+                        <div class="font-black text-xs mt-0.5 border-t border-black pt-0.5 w-full">VISUAL INSPECTION</div>
+                    </div>
+                    <div class="w-1/4 p-2 grid grid-cols-2 text-[10px] font-normal flex-1">
+                        <div class="border-b border-r border-black pl-1">No. Dok.</div><div class="border-b border-black pl-1 font-mono">: FM-02-NPP</div>
+                        <div class="border-b border-r border-black pl-1">Tgl. Terbit</div><div class="border-b border-black pl-1">: 2026</div>
+                        <div class="border-b border-r border-black pl-1">Revisi</div><div class="border-b border-black pl-1">: 03</div>
+                        <div class="pl-1 border-r border-black">Halaman</div><div class="pl-1 font-semibold">: 1</div>
+                    </div>
                 </div>
-                <div id="map" class="rounded-lg shadow-inner"></div>
+
+                <div class="hidden print:grid grid-cols-3 gap-4 border border-black p-3 text-[11px] mb-4 bg-white">
+                    <div>
+                        <span class="text-slate-500 font-medium block">Sistem Utama / Denah:</span>
+                        <strong class="text-slate-900 text-xs uppercase">{{ active_drawing.name }}</strong>
+                    </div>
+                    <div>
+                        <span class="text-slate-500 font-medium block">Alat Ukur / Media:</span>
+                        <strong class="text-slate-900">Digital Camera & Marking Pin</strong>
+                    </div>
+                    <div>
+                        <span class="text-slate-500 font-medium block">Tanggal Cetak Dokumen:</span>
+                        <strong id="printMapDateStr" class="text-slate-900">-</strong>
+                    </div>
+                </div>
+
+                <div class="hidden print:block mb-2">
+                    <h2 class="text-center font-bold text-sm uppercase underline tracking-wide">Layout Peta Gambar Kerja & Sebaran Titik Pin Inspeksi</h2>
+                </div>
+
+                <div class="bg-white rounded-xl border border-slate-200 p-3 shadow-sm print:border-2 print:border-black print:p-0 print:shadow-none">
+                    <div class="flex justify-between items-center mb-3 no-print">
+                        <button id="addTaskToggleBtn" onclick="toggleAddTaskMode()" class="bg-slate-800 text-white hover:bg-slate-700 px-3 py-1.5 rounded text-xs font-bold flex items-center space-x-1.5 transition">
+                            <span id="toggleIcon">📍</span> <span id="toggleText">Add Task (Click Image)</span>
+                        </button>
+                        <span id="modeBadge" class="hidden bg-red-100 text-red-800 font-bold px-2 py-0.5 text-[10px] rounded animate-pulse">Placement Mode Active</span>
+                        <span class="text-xs text-slate-400 font-medium">Schema: <strong class="text-slate-700">{{ active_drawing.name }}</strong></span>
+                    </div>
+                    <div id="map" class="rounded-lg shadow-inner print:w-full print:h-[560px]"></div>
+                </div>
+
+                <div class="page-break hidden print:block"></div>
             </div>
             
-            <div id="printAppendixSection" class="hidden print:block mt-6 print-container">
-                <div id="appendixTargetBody" class="space-y-4"></div>
-            </div>
             {% else %}
-            <div class="bg-white rounded-xl p-12 text-center border-2 border-dashed border-slate-200 max-w-md mx-auto my-12">
+            <div class="bg-white rounded-xl p-12 text-center border-2 border-dashed border-slate-200 max-w-md mx-auto my-12 print:hidden">
                 <p class="text-slate-400 italic text-xs">Silakan pilih atau unggah denah gambar kerja di panel samping untuk memulai penandaan pin.</p>
             </div>
             {% endif %}
+            
+            <div id="printReportContainer" class="hidden print:block print-container">
+                </div>
         </main>
 
         <aside class="w-full lg:w-1/5 bg-white border-l border-slate-200 p-3 no-print flex flex-col space-y-3">
-            <div class="border-b pb-2">
-                <h3 class="text-xs font-bold uppercase text-slate-500">Tasks List Panel</h3>
-                <p class="text-[10px] text-slate-400">Daftar seluruh temuan di gambar ini</p>
-            </div>
-            <div id="rightTaskList" class="space-y-1.5 overflow-y-auto flex-1 max-h-[640px] pr-1">
+            <div class="border-b pb-2 space-y-2">
+                <div>
+                    <h3 class="text-xs font-bold uppercase text-slate-500">Tasks List Panel</h3>
+                    <p class="text-[10px] text-slate-400">Daftar seluruh temuan di gambar ini</p>
                 </div>
+                
+                <div class="flex space-x-1.5">
+                    <select id="filterCategorySelect" onchange="applyFilterAndSort()" class="bg-amber-400 hover:bg-amber-500 text-slate-900 font-bold text-[11px] px-2 py-1 rounded shadow-sm focus:outline-none flex-1 cursor-pointer transition">
+                        <option value="ALL">🔍 All Categories</option>
+                    </select>
+                    <select id="sortTasksSelect" onchange="applyFilterAndSort()" class="bg-slate-100 hover:bg-slate-200 text-slate-700 font-semibold text-[11px] px-1.5 py-1 rounded shadow-sm focus:outline-none cursor-pointer transition">
+                        <option value="NUM_ASC">🔢 # Asc</option>
+                        <option value="NUM_DESC">🔢 # Desc</option>
+                        <option value="ALPHA_ASC">🔤 A-Z</option>
+                    </select>
+                </div>
+            </div>
+            <div id="rightTaskList" class="space-y-1.5 overflow-y-auto flex-1 max-h-[600px] pr-1">
+            </div>
         </aside>
 
     </div>
@@ -119,12 +186,19 @@
                 </div>
                 <div>
                     <label class="block text-xs font-semibold text-slate-600 mb-1">Kategori Sistem*</label>
-                    <select id="task_category" class="w-full text-xs border p-2 rounded focus:ring-1 focus:ring-orange-500 focus:outline-none">
-                        <option value="Boiler">Boiler System</option>
-                        <option value="Turbine">Turbine Engine</option>
-                        <option value="Auxiliary">Auxiliary Unit</option>
-                        <option value="Piping">Piping Network</option>
-                    </select>
+                    <input type="text" 
+                           id="task_category" 
+                           list="category_options" 
+                           required 
+                           placeholder="Ketik manual atau pilih rekomendasi..." 
+                           class="w-full text-xs border p-2 rounded focus:ring-1 focus:ring-orange-500 focus:outline-none">
+                    
+                    <datalist id="category_options">
+                        <option value="Boiler System"></option>
+                        <option value="Turbine Engine"></option>
+                        <option value="Auxiliary Unit"></option>
+                        <option value="Piping Network"></option>
+                    </datalist>
                 </div>
                 <div class="flex justify-end space-x-2 pt-2 border-t">
                     <button type="button" onclick="closeCreateModal()" class="px-3 py-1 text-xs text-slate-500 hover:bg-slate-100 rounded">Batal</button>
@@ -156,7 +230,7 @@
             </div>
 
             <div id="chatFeed" class="flex-1 p-4 overflow-y-auto bg-slate-50 space-y-3.5">
-                </div>
+            </div>
 
             <form id="chatInputForm" class="p-3 bg-white border-t border-slate-200 space-y-2">
                 <input type="hidden" id="chat_task_id" name="task_id">
@@ -176,16 +250,23 @@
     {% if active_drawing %}
     <script>
         const activeDrawingId = {{ active_drawing.id }};
+        const blueprintNameStr = "{{ active_drawing.name }}";
         const blueprintPath = "/uploads/{{ active_drawing.filename }}";
         
         let isAddTaskMode = false;
         let mapInstance = null;
-        let activeMarkers = {}; // Diubah ke Object Map untuk mempermudah pemanggilan fokus koordinat
+        let activeMarkers = {}; 
+        let cachedTasks = []; 
 
         mapInstance = L.map('map', {
             crs: L.CRS.Simple,
             minZoom: -3, maxZoom: 3,
-            attributionControl: false
+            attributionControl: false,
+
+            // --- TAMBAHKAN 3 BARIS DI BAWAH INI UNTUK ZOOM YANG HALUS ---
+            zoomSnap: 0.3,         // Mengunci tingkat zoom ke kelipatan 0.1 (bukan angka bulat 1, 2, 3)
+            zoomDelta: 0.3,        // Mengatur seberapa besar langkah zoom setiap kali scroll dilakukan
+            wheelDebounceTime: 20  // Mempercepat responsivitas pembacaan scroll mouse (dalam milidetik)
         });
 
         let imgEngine = new Image();
@@ -255,62 +336,109 @@
             .then(data => {
                 if(data.success) {
                     closeCreateModal();
-                    loadExistingPinsFromServer(); // LANGSUNG MUNCUL TANPA REFRESH HALAMAN!
+                    loadExistingPinsFromServer(); 
                 }
             });
         });
 
-        // FIX BUG & UPDATE WORKSPACE PANEL KANAN (FIELDWIRE SYNC)
         function loadExistingPinsFromServer() {
-            // Hapus semua marker lama dari peta terlebih dahulu
             for (let id in activeMarkers) {
                 mapInstance.removeLayer(activeMarkers[id]);
             }
             activeMarkers = {};
 
-            // Ambil data terbaru langsung dari Database lewat REST API endpoint
             fetch(`/get_tasks/${activeDrawingId}`)
             .then(res => res.json())
             .then(tasks => {
-                const sidebarTaskList = document.getElementById('rightTaskList');
-                sidebarTaskList.innerHTML = ''; // Reset isi panel kanan
+                cachedTasks = tasks; 
 
-                if(tasks.length === 0) {
-                    sidebarTaskList.innerHTML = `<p class="text-[11px] text-slate-400 italic text-center pt-4">No tasks found</p>`;
+                const filterSelect = document.getElementById('filterCategorySelect');
+                const lastSelectedValue = filterSelect.value; 
+
+                const uniqueCategories = [...new Set(tasks.map(t => t.category))].filter(Boolean);
+                filterSelect.innerHTML = '<option value="ALL">🔍 All Categories</option>';
+
+                uniqueCategories.forEach(cat => {
+                    const opt = document.createElement('option');
+                    opt.value = cat;
+                    opt.innerText = cat;
+                    filterSelect.appendChild(opt);
+                });
+
+                if (uniqueCategories.includes(lastSelectedValue)) {
+                    filterSelect.value = lastSelectedValue;
+                } else {
+                    filterSelect.value = 'ALL';
                 }
 
                 tasks.forEach(function(t) {
-                    // 1. Plot Pin ke Peta Leaflet
                     let iconHtml = `<div class="custom-marker"><span>${t.marker_number}</span></div>`;
                     let customIcon = L.divIcon({
                         html: iconHtml, className: '', iconSize: [28,28], iconAnchor: [14,28]
                     });
 
-                    let marker = L.marker([t.y, t.x], { icon: customIcon }).addTo(mapInstance);
+                    let marker = L.marker([t.y, t.x], { icon: customIcon });
                     marker.on('click', function() {
                         openChatThreadWindow(t.id);
                     });
                     
-                    // Simpan objek marker ke database global frontend JS
                     activeMarkers[t.id] = marker;
-
-                    // 2. Suntik Data ke Menu Task Sebelah Kanan (Fieldwire Sidebar style)
-                    const taskCard = document.createElement('div');
-                    taskCard.className = "bg-slate-50 hover:bg-orange-50 p-2 rounded border border-slate-200 cursor-pointer transition text-left flex items-start space-x-2";
-                    taskCard.onclick = function() {
-                        // Fitur klik list kanan langsung mengarahkan peta ke koordinat pin & membuka chat modal
-                        mapInstance.setView([t.y, t.x], 1);
-                        openChatThreadWindow(t.id);
-                    };
-                    taskCard.innerHTML = `
-                        <span class="bg-slate-700 text-white text-[10px] px-1.5 py-0.5 rounded font-bold">#${t.marker_number}</span>
-                        <div class="flex-1 min-w-0">
-                            <div class="text-xs font-semibold text-slate-900 truncate">${t.title}</div>
-                            <div class="text-[10px] text-slate-400 font-medium">${t.category}</div>
-                        </div>
-                    `;
-                    sidebarTaskList.appendChild(taskCard);
                 });
+
+                applyFilterAndSort();
+            });
+        }
+
+        function applyFilterAndSort() {
+            const filterVal = document.getElementById('filterCategorySelect').value;
+            const sortVal = document.getElementById('sortTasksSelect').value;
+            const sidebarTaskList = document.getElementById('rightTaskList');
+            
+            sidebarTaskList.innerHTML = ''; 
+
+            let processedTasks = cachedTasks.filter(function(t) {
+                const isMatch = (filterVal === 'ALL' || t.category === filterVal);
+                
+                if (isMatch) {
+                    if (!mapInstance.hasLayer(activeMarkers[t.id])) {
+                        activeMarkers[t.id].addTo(mapInstance);
+                    }
+                } else {
+                    if (mapInstance.hasLayer(activeMarkers[t.id])) {
+                        mapInstance.removeLayer(activeMarkers[t.id]);
+                    }
+                }
+                return isMatch;
+            });
+
+            if (sortVal === 'NUM_ASC') {
+                processedTasks.sort((a, b) => a.marker_number - b.marker_number);
+            } else if (sortVal === 'NUM_DESC') {
+                processedTasks.sort((a, b) => b.marker_number - a.marker_number);
+            } else if (sortVal === 'ALPHA_ASC') {
+                processedTasks.sort((a, b) => a.title.localeCompare(b.title));
+            }
+
+            if(processedTasks.length === 0) {
+                sidebarTaskList.innerHTML = `<p class="text-[11px] text-slate-400 italic text-center pt-4">No tasks found</p>`;
+                return;
+            }
+
+            processedTasks.forEach(function(t) {
+                const taskCard = document.createElement('div');
+                taskCard.className = "bg-slate-50 hover:bg-orange-50 p-2 rounded border border-slate-200 cursor-pointer transition text-left flex items-start space-x-2";
+                taskCard.onclick = function() {
+                    mapInstance.setView([t.y, t.x], 1);
+                    openChatThreadWindow(t.id);
+                };
+                taskCard.innerHTML = `
+                    <span class="bg-slate-700 text-white text-[10px] px-1.5 py-0.5 rounded font-bold">#${t.marker_number}</span>
+                    <div class="flex-1 min-w-0">
+                        <div class="text-xs font-semibold text-slate-900 truncate">${t.title}</div>
+                        <div class="text-[10px] text-slate-400 font-medium">${t.category}</div>
+                    </div>
+                `;
+                sidebarTaskList.appendChild(taskCard);
             });
         }
 
@@ -350,7 +478,7 @@
                         bubble.innerHTML = `
                             <div class="flex justify-between items-start mb-1">
                                 <span class="text-[9px] text-slate-400 font-mono">${msg.created_at}</span>
-                                <button onclick="deleteSingleMessage(${msg.id}, ${task.id})" class="text-red-500 hover:text-red-700 font-bold text-[9px] opacity-0 group-hover:opacity-100 transition">✕ Delete Log</button>
+                                <button type="button" onclick="deleteSingleMessage(${msg.id}, ${task.id})" class="text-red-500 hover:text-red-700 font-bold text-[9px] opacity-0 group-hover:opacity-100 transition">✕ Delete Log</button>
                             </div>
                             <p class="text-xs text-slate-800 whitespace-pre-line">${msg.message_text}</p>
                             ${photoGridHtml}
@@ -384,7 +512,6 @@
             });
         });
 
-        // ACTION BUTTON: Eksekusi Hapus Satu Task / Pin Utuh
         function deleteCurrentTask() {
             const taskId = document.getElementById('chat_task_id').value;
             if(!confirm("Apakah Anda yakin ingin menghapus Pin Tugas ini beserta SELURUH histori log chat & fotonya secara permanen?")) return;
@@ -394,12 +521,11 @@
             .then(data => {
                 if(data.success) {
                     closeChatModal();
-                    loadExistingPinsFromServer(); // Segarkan peta & list kanan seketika
+                    loadExistingPinsFromServer(); 
                 }
             });
         }
 
-        // ACTION BUTTON: Eksekusi Hapus Satu Baris Bubble Chat
         function deleteSingleMessage(messageId, taskId) {
             if(!confirm("Hapus baris log catatan ini beserta fotonya?")) return;
 
@@ -407,51 +533,248 @@
             .then(res => res.json())
             .then(data => {
                 if(data.success) {
-                    openChatThreadWindow(taskId); // Segarkan isi modal chat box saja
+                    openChatThreadWindow(taskId); 
                 }
             });
         }
 
+        function deleteDrawingPlan(event, drawingId, drawingName) {
+            event.preventDefault();
+            event.stopPropagation(); 
+
+            const msgKonfirmasi = `⚠️ PERINGATAN INTEGRITAS DATA!\n\nApakah Anda yakin ingin menghapus permanen denah "${drawingName}"?\n\nTindakan ini akan menghapus seluruh data pin temuan, riwayat obrolan, dan seluruh file gambar fisik terkait dari penyimpanan Mac Anda secara permanen!`;
+            if(!confirm(msgKonfirmasi)) return;
+
+            fetch(`/delete_drawing/${drawingId}`, { method: 'POST' })
+            .then(res => res.json())
+            .then(data => {
+                if(data.success) {
+                    alert("Denah dan seluruh komponen data berhasil dibersihkan.");
+                    window.location.href = "/"; 
+                } else {
+                    alert("Gagal menghapus denah: " + data.error);
+                }
+            })
+            .catch(err => {
+                console.error(err);
+                alert("Terjadi gangguan komunikasi dengan server lokal.");
+            });
+        }
+
+        // ==========================================
+        //  FUNGSI MODIFIKASI: EXPORT PDF DENGAN DENAH
+        // ==========================================
         function triggerPrintReport() {
             fetch(`/get_full_report/${activeDrawingId}`)
             .then(res => res.json())
             .then(data => {
-                const targetBody = document.getElementById('appendixTargetBody');
-                targetBody.innerHTML = ''; 
+                const reportContainer = document.getElementById('printReportContainer');
+                reportContainer.innerHTML = ''; 
+
+                const currentDateStr = new Date().toLocaleDateString('id-ID', { year: 'numeric', month: 'long', day: 'numeric' });
+
+                // Suntik tanggal cetak ke Metadata Halaman 1 (Map)
+                const mapDateEl = document.getElementById('printMapDateStr');
+                if (mapDateEl) mapDateEl.innerText = currentDateStr;
+
+                // --- HELPER: MEMBUAT KOP / HEADER FORM BAKU ---
+                function generateFormHeaderHTML(pageNumber) {
+                    return `
+                        <div class="w-full border-2 border-black flex text-xs font-bold mb-4 avoid-break">
+                            <div class="w-1/3 p-3 border-r-2 border-black flex flex-col justify-center items-center text-center">
+                                <div class="text-[11px] tracking-wide font-extrabold">PT PLN NUSANTARA POWER</div>
+                                <div class="text-[9px] text-slate-500 font-medium">INTEGRATED MANAGEMENT SYSTEM</div>
+                            </div>
+                            <div class="w-1/3 p-3 border-r-2 border-black flex flex-col justify-center items-center text-center text-sm tracking-wider uppercase bg-slate-50">
+                                <div>FORM UJI</div>
+                                <div class="font-black text-xs mt-0.5 border-t border-black pt-0.5 w-full">VISUAL INSPECTION</div>
+                            </div>
+                            <div class="w-1/4 p-2 grid grid-cols-2 text-[10px] font-normal flex-1">
+                                <div class="border-b border-r border-black pl-1">No. Dok.</div><div class="border-b border-black pl-1 font-mono">: FM-02-NPP</div>
+                                <div class="border-b border-black pl-1">Tgl. Terbit</div><div class="border-b border-black pl-1">: 2026</div>
+                                <div class="border-b border-r border-black pl-1">Revisi</div><div class="border-b border-black pl-1">: 03</div>
+                                <div class="pl-1 border-r border-black">Halaman</div><div class="pl-1 font-semibold">: ${pageNumber}</div>
+                            </div>
+                        </div>
+                    `;
+                }
+
+                // --- HELPER: METADATA SPESIFIKASI ASSET ---
+                const metadataBlockHTML = `
+                    <div class="grid grid-cols-3 gap-4 border border-black p-3 text-[11px] mb-4 bg-white avoid-break shadow-sm">
+                        <div>
+                            <span class="text-slate-500 font-medium block">Sistem Utama / Denah:</span>
+                            <strong class="text-slate-900 text-xs uppercase">${blueprintNameStr}</strong>
+                        </div>
+                        <div>
+                            <span class="text-slate-500 font-medium block">Alat Ukur / Media:</span>
+                            <strong class="text-slate-900">Digital Camera & Marking Pin</strong>
+                        </div>
+                        <div>
+                            <span class="text-slate-500 font-medium block">Tanggal Cetak Dokumen:</span>
+                            <strong class="text-slate-900">${currentDateStr}</strong>
+                        </div>
+                    </div>
+                `;
+
+                // --- HELPER: LEMBAR PENGESAHAN (SIGN-OFF) ---
+                const signOffBlockHTML = `
+                    <div class="mt-6 avoid-break">
+                        <table class="w-full text-center text-[10px]">
+                            <thead>
+                                <tr>
+                                    <th class="w-1/4 text-center font-bold">Tested / Measured By</th>
+                                    <th class="w-1/4 text-center font-bold">Coordinator</th>
+                                    <th class="w-1/4 text-center font-bold">Inspection Supervisor</th>
+                                    <th class="w-1/4 text-center font-bold">Witness</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                <tr class="h-16">
+                                    <td></td><td></td><td></td><td></td>
+                                </tr>
+                                <tr class="font-semibold text-slate-700">
+                                    <td>Nama: _________________</td>
+                                    <td>Nama: _________________</td>
+                                    <td>Nama: _________________</td>
+                                    <td>Nama: _________________</td>
+                                </tr>
+                                <tr>
+                                    <td>Tanggal: ${currentDateStr}</td>
+                                    <td>Tanggal: ${currentDateStr}</td>
+                                    <td>Tanggal: ${currentDateStr}</td>
+                                    <td>Tanggal: ${currentDateStr}</td>
+                                </tr>
+                            </tbody>
+                        </table>
+                    </div>
+                `;
+
+                // ==========================================
+                // HALAMAN 2: SUMMARY TABLE (Karena Halaman 1 adalah Denah Map)
+                // ==========================================
+                let pageIdx = 2; 
+                let page2HTML = `
+                    <div class="print-page-layout">
+                        ${generateFormHeaderHTML(pageIdx)}
+                        <h2 class="text-center font-bold text-sm uppercase underline mb-3 tracking-wide">Tabel Ringkasan Temuan & Rekomendasi Kerja</h2>
+                        ${metadataBlockHTML}
+                        
+                        <table class="w-full text-xs">
+                            <thead>
+                                <tr>
+                                    <th class="w-[8%] text-center">No. Pin</th>
+                                    <th class="w-[27%]">Component ID / Nama Temuan</th>
+                                    <th class="w-[20%]">Kategori Sistem</th>
+                                    <th class="w-[45%]">Histori Log Kondisi / Rekomendasi Lapangan</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                `;
+
+                let allPhotosList = []; 
 
                 data.forEach(item => {
-                    let timelineHtml = '';
-                    if(item.timeline.length === 0) {
-                        timelineHtml = `<p class="text-xs italic text-slate-400">Tidak ada log kronologis.</p>`;
-                    } else {
-                        item.timeline.forEach(msg => {
-                            let photosHtml = '';
-                            if(msg.photos && msg.photos.length > 0) {
-                                photosHtml = `<div class="grid grid-cols-4 gap-2 mt-2">`;
-                                msg.photos.forEach(p => {
-                                    photosHtml += `<img src="/uploads/${p}" class="w-full h-20 object-cover rounded border">`;
-                                });
-                                photosHtml += `</div>`;
-                            }
-                            timelineHtml += `
-                                <div class="bg-slate-50 p-2 rounded border border-slate-200 text-xs text-slate-700 mb-2">
-                                    <div class="text-[9px] text-slate-400 font-mono border-b pb-0.5 mb-1">${msg.time}</div>
-                                    <p class="whitespace-pre-line">${msg.text}</p>
-                                    ${photosHtml}
-                                </div>`;
-                        });
-                    }
+                    let combinedLogs = item.timeline.map(m => `• [${m.time}] ${m.text}`).join('<br>');
+                    if (!combinedLogs) combinedLogs = `<span class="text-slate-400 italic">Tidak ada rincian catatan kondisi.</span>`;
 
-                    const row = document.createElement('div');
-                    row.className = "border border-slate-200 rounded-xl p-3 bg-white mb-4 print-page-break";
-                    row.innerHTML = `
-                        <div class="bg-slate-900 text-white p-2 rounded-t-lg font-bold text-xs">
-                            #${item.info.marker_number} - ${item.info.title} (${item.info.category})
-                        </div>
-                        <div class="p-2 space-y-1">${timelineHtml}</div>
+                    page2HTML += `
+                        <tr>
+                            <td class="text-center font-bold font-mono">#${item.info.marker_number}</td>
+                            <td class="font-semibold text-slate-900">${item.info.title}</td>
+                            <td><span class="bg-slate-100 px-1 py-0.5 rounded text-[11px] font-medium">${item.info.category}</span></td>
+                            <td class="text-slate-700 leading-tight">${combinedLogs}</td>
+                        </tr>
                     `;
-                    targetBody.appendChild(row);
+
+                    item.timeline.forEach(msg => {
+                        if (msg.photos && msg.photos.length > 0) {
+                            msg.photos.forEach(photoFile => {
+                                allPhotosList.push({
+                                    filename: photoFile,
+                                    marker: item.info.marker_number,
+                                    title: item.info.title,
+                                    time: msg.time
+                                });
+                            });
+                        }
+                    });
                 });
+
+                if (data.length === 0) {
+                    page2HTML += `<tr><td colspan="4" class="text-center text-slate-400 italic py-4">Belum ada titik penandaan pin temuan lapangan pada denah ini.</td></tr>`;
+                }
+
+                page2HTML += `
+                            </tbody>
+                        </table>
+                        ${signOffBlockHTML}
+                    </div>
+                `;
+
+                // Suntik lembar ringkasan tabel
+                const p2Div = document.createElement('div');
+                p2Div.innerHTML = page2HTML;
+                reportContainer.appendChild(p2Div);
+
+                // ==========================================
+                // HALAMAN 3+: GALERI FOTO BAKU (GRID 3x4 = 12 FOTO PER HALAMAN)
+                // ==========================================
+                const itemsPerPage = 9; 
+                const totalPhotos = allPhotosList.length;
+                
+                if (totalPhotos > 0) {
+                    let currentPhotoIdx = 0;
+
+                    while (currentPhotoIdx < totalPhotos) {
+                        pageIdx++; // Naik ke Halaman 3, 4, dst
+                        
+                        let photoPageHTML = `
+                            <div class="page-break">
+                                ${generateFormHeaderHTML(pageIdx)}
+                                <h2 class="text-center font-bold text-sm uppercase underline mb-4 tracking-wide">Lampiran Dokumentasi Visual Lapangan</h2>
+                                <div class="grid grid-cols-3 gap-3 border border-black p-3 bg-white min-h-[750px]">
+                        `;
+
+                        for (let slot = 0; slot < itemsPerPage; slot++) {
+                            if (currentPhotoIdx < totalPhotos) {
+                                let pItem = allPhotosList[currentPhotoIdx];
+                                photoPageHTML += `
+                                    <div class="border border-slate-300 p-1.5 flex flex-col justify-between bg-slate-50 rounded shadow-sm avoid-break">
+                                        <div class="w-full h-36 border border-slate-200 overflow-hidden bg-black flex items-center justify-center">
+                                            <img src="/uploads/${pItem.filename}" class="max-w-full max-h-full object-contain">
+                                        </div>
+                                        <div class="mt-1 text-[10px] leading-tight text-slate-700 bg-white p-1 rounded border">
+                                            <div class="font-bold text-slate-900 border-b pb-0.5 mb-0.5 flex justify-between">
+                                                <span>Pin #${pItem.marker}</span>
+                                                <span class="text-[8px] font-mono font-normal text-slate-400">${pItem.time}</span>
+                                            </div>
+                                            <div class="truncate font-medium text-slate-600" title="${pItem.title}">${pItem.title}</div>
+                                        </div>
+                                    </div>
+                                `;
+                                currentPhotoIdx++;
+                            } else {
+                                photoPageHTML += `
+                                    <div class="border-2 border-dashed border-slate-200 p-2 flex flex-col items-center justify-center bg-slate-50/30 rounded min-h-[185px]">
+                                        <span class="text-[10px] font-mono text-slate-300 italic select-none">[ Empty Photo Slot ]</span>
+                                    </div>
+                                `;
+                            }
+                        }
+
+                        photoPageHTML += `
+                                </div>
+                            </div>
+                        `;
+
+                        const pPhotoDiv = document.createElement('div');
+                        pPhotoDiv.innerHTML = photoPageHTML;
+                        reportContainer.appendChild(pPhotoDiv);
+                    }
+                }
+
+                // Triger jendela cetak sistem
                 window.print();
             });
         }

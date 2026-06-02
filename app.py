@@ -112,7 +112,6 @@ def upload_drawing():
         return redirect(url_for('index', drawing_id=new_id))
     return redirect(url_for('index'))
 
-# API Baru: Mengambil semua list task secara Real-time Async (Solusi Bug Refresh)
 @app.route('/get_tasks/<int:drawing_id>')
 def get_tasks(drawing_id):
     conn = get_db_connection()
@@ -198,14 +197,12 @@ def add_message():
     except Exception as e:
         return jsonify({"success": False, "error": str(e)}), 500
 
-# Endpoint Baru: Menghapus Satu Pin/Task Utuh beserta Seluruh Relasinya
 @app.route('/delete_task/<int:task_id>', methods=['POST'])
 def delete_task(task_id):
     try:
         conn = get_db_connection()
         cursor = conn.cursor()
         
-        # Cari semua file gambar di penyimpanan lokal untuk dihapus permanen
         messages = cursor.execute('SELECT id FROM task_messages WHERE task_id = ?', (task_id,)).fetchall()
         for m in messages:
             photos = cursor.execute('SELECT filename FROM message_photos WHERE message_id = ?', (m['id'],)).fetchall()
@@ -213,7 +210,7 @@ def delete_task(task_id):
                 try:
                     os.remove(os.path.join(app.config['UPLOAD_FOLDER'], p['filename']))
                 except:
-                    pass # Abaikan jika file fisik sudah terhapus manual
+                    pass
                     
         cursor.execute('DELETE FROM tasks WHERE id = ?', (task_id,))
         conn.commit()
@@ -222,7 +219,6 @@ def delete_task(task_id):
     except Exception as e:
         return jsonify({"success": False, "error": str(e)}), 500
 
-# Endpoint Baru: Menghapus Satu Gelembung Pesan Beserta lampiran fotonya
 @app.route('/delete_message/<int:message_id>', methods=['POST'])
 def delete_message(message_id):
     try:
@@ -237,6 +233,47 @@ def delete_message(message_id):
                 pass
                 
         cursor.execute('DELETE FROM task_messages WHERE id = ?', (message_id,))
+        conn.commit()
+        conn.close()
+        return jsonify({"success": True})
+    except Exception as e:
+        return jsonify({"success": False, "error": str(e)}), 500
+
+# ENDPOINT BARU: Menghapus Denah Cetak Biru Utuh Beserta Seluruh Isinya Sampai ke File Fisik
+@app.route('/delete_drawing/<int:drawing_id>', methods=['POST'])
+def delete_drawing(drawing_id):
+    try:
+        conn = get_db_connection()
+        cursor = conn.cursor()
+        
+        # 1. Tarik nama file blueprint denah utama untuk nanti dihapus
+        drawing = cursor.execute('SELECT filename FROM drawings WHERE id = ?', (drawing_id,)).fetchone()
+        if not drawing:
+            conn.close()
+            return jsonify({"success": False, "error": "Drawing plan tidak ditemukan"}), 404
+            
+        blueprint_filename = drawing['filename']
+        
+        # 2. Sisir semua task yang terikat di denah ini untuk menghapus file fisik foto lapangannya
+        tasks = cursor.execute('SELECT id FROM tasks WHERE drawing_id = ?', (drawing_id,)).fetchall()
+        for t in tasks:
+            messages = cursor.execute('SELECT id FROM task_messages WHERE task_id = ?', (t['id'],)).fetchall()
+            for m in messages:
+                photos = cursor.execute('SELECT filename FROM message_photos WHERE message_id = ?', (m['id'],)).fetchall()
+                for p in photos:
+                    try:
+                        os.remove(os.path.join(app.config['UPLOAD_FOLDER'], p['filename']))
+                    except:
+                        pass
+        
+        # 3. Hapus file cetak biru denah utama dari folder uploads
+        try:
+            os.remove(os.path.join(app.config['UPLOAD_FOLDER'], blueprint_filename))
+        except:
+            pass
+            
+        # 4. Jalankan perintah hapus di database (Cascade Delete otomatis membersihkan sisa data di tabel anak)
+        cursor.execute('DELETE FROM drawings WHERE id = ?', (drawing_id,))
         conn.commit()
         conn.close()
         return jsonify({"success": True})
